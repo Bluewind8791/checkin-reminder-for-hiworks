@@ -31,6 +31,7 @@ object Notifier {
      */
     private const val HIWORKS_PACKAGE = "kr.co.hiworks.office"
     private const val HIWORKS_WEB = "https://office.hiworks.com/"
+    private const val ACTION_DISMISS = "io.github.bluewind8791.checkinreminder.DISMISS"
     private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
     fun show(context: Context, notice: Notice) {
@@ -52,17 +53,23 @@ object Notifier {
             is Notice.CheckOut -> {
                 val end = notice.end.format(TIME)
                 val minutes = notice.minutesBefore
-                val text = when {
-                    minutes > 0 -> "$end 퇴근, ${minutes}분 전입니다."
-                    minutes == 0L -> "$end 퇴근 시각입니다."
-                    else -> "$end 퇴근, ${-minutes}분 지났습니다."
+                if (minutes > 0) {
+                    // Before the end time a missing check-out is expected, so only announce the time.
+                    post(
+                        context, manager, CHANNEL_CHECKOUT, ID_CHECKOUT,
+                        title = "곧 퇴근 시각입니다",
+                        text = "$end 퇴근, ${minutes}분 전입니다.",
+                        tap = null,
+                    )
+                } else {
+                    val text = if (minutes == 0L) "$end 퇴근 시각입니다." else "$end 퇴근, ${-minutes}분 지났습니다."
+                    post(
+                        context, manager, CHANNEL_CHECKOUT, ID_CHECKOUT,
+                        title = "퇴근 체크를 아직 안 했습니다",
+                        text = "$text 누르면 하이웍스 앱을 엽니다.",
+                        tap = hiworks(context),
+                    )
                 }
-                post(
-                    context, manager, CHANNEL_CHECKOUT, ID_CHECKOUT,
-                    title = "퇴근 체크를 아직 안 했습니다",
-                    text = "$text 누르면 하이웍스 앱을 엽니다.",
-                    tap = hiworks(context),
-                )
             }
             Notice.Login -> post(
                 context, manager, CHANNEL_ACCOUNT, ID_LOGIN,
@@ -79,7 +86,10 @@ object Notifier {
         }
     }
 
-    /** Without the notification permission (API 33 and later), the system drops the notification. */
+    /**
+     * Without the notification permission (API 33 and later), the system drops the notification.
+     * A null [tap] opens nothing: the tap only dismisses the notification.
+     */
     private fun post(
         context: Context,
         manager: NotificationManager,
@@ -87,12 +97,15 @@ object Notifier {
         id: Int,
         title: String,
         text: String,
-        tap: Intent,
+        tap: Intent?,
     ) {
-        val open = PendingIntent.getActivity(
-            context, id, tap.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        // Auto-cancel needs a content intent, so a tap that opens nothing sends a broadcast no receiver handles.
+        val open = if (tap != null) {
+            PendingIntent.getActivity(context, id, tap.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags)
+        } else {
+            PendingIntent.getBroadcast(context, id, Intent(ACTION_DISMISS).setPackage(context.packageName), flags)
+        }
         val notification = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
