@@ -222,6 +222,51 @@ class DeciderTest {
         assertEquals(ExpectedTime.Unknown("no end time"), Decider.expectedEnd(endDay(planEndAt = null), null))
     }
 
+    @Test
+    fun `an afternoon half day moves the end to the vacation start`() {
+        assertEquals(ExpectedTime.At(LocalTime.of(14, 0)), Decider.expectedEnd(endDay(vacations = listOf(half("14:00:00", "18:00:00"))), null))
+    }
+
+    @Test
+    fun `a quarter day at the end moves the end to the vacation start`() {
+        assertEquals(ExpectedTime.At(LocalTime.of(16, 0)), Decider.expectedEnd(endDay(vacations = listOf(half("16:00", "18:00"))), null))
+    }
+
+    @Test
+    fun `back-to-back vacations move the end to the first start`() {
+        assertEquals(ExpectedTime.At(LocalTime.of(14, 0)), Decider.expectedEnd(endDay(vacations = listOf(half("14:00", "16:00"), half("16:00", "18:00"))), null))
+    }
+
+    @Test
+    fun `a morning or midday vacation keeps the end time`() {
+        assertEquals(ExpectedTime.At(six), Decider.expectedEnd(endDay(vacations = listOf(half("09:00", "11:00"), half("14:00", "16:00"))), null))
+    }
+
+    @Test
+    fun `a scheduled end that already follows the vacation stays`() {
+        assertEquals(ExpectedTime.At(LocalTime.of(14, 0)), Decider.expectedEnd(endDay(planEndAt = "14:00", vacations = listOf(half("14:00", "18:00"))), null))
+    }
+
+    @Test
+    fun `an afternoon half day moves a manual end time`() {
+        assertEquals(ExpectedTime.At(LocalTime.of(14, 0)), Decider.expectedEnd(endDay(vacations = listOf(half("14:00", "18:00"))), LocalTime.of(17, 30)))
+    }
+
+    @Test
+    fun `a covering vacation without an end time has an unknown end`() {
+        assertEquals(ExpectedTime.Unknown("vacation without end time"), Decider.expectedEnd(endDay(vacations = listOf(half("14:00", null))), null))
+    }
+
+    @Test
+    fun `a partial vacation without times has an unknown end`() {
+        assertEquals(ExpectedTime.Unknown("vacation without end time"), Decider.expectedEnd(endDay(vacations = listOf(Vacation(timeType = "H"))), null))
+    }
+
+    @Test
+    fun `a new afternoon half day reschedules the end alarm`() {
+        assertEquals(Decision.Reschedule(LocalTime.of(14, 0)), Decider.decideEnd(endDay(vacations = listOf(half("14:00", "18:00"))), working, six, null))
+    }
+
     // check-out
 
     @Test

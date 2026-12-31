@@ -60,14 +60,23 @@ object Decider {
     }
 
     /**
-     * The end time: [manualEnd], or the work schedule's `plan_end_at`. A half-day vacation needs no change,
-     * because the schedule's end time follows it.
+     * The end time: [manualEnd], or the work schedule's `plan_end_at`. A partial vacation that covers it
+     * moves it to the vacation's start, because `plan_end_at` does not follow the vacation.
      */
     fun expectedEnd(day: CalendarDay, manualEnd: LocalTime?): ExpectedTime {
         if (day.dayOffType != 0) return ExpectedTime.NoWork
         if (day.vacationData.any { it.timeType == FULL_DAY }) return ExpectedTime.NoWork
-        val time = manualEnd ?: parseTime(day.planEndAt) ?: return ExpectedTime.Unknown("no end time")
-        return ExpectedTime.At(time)
+
+        var time = manualEnd ?: parseTime(day.planEndAt) ?: return ExpectedTime.Unknown("no end time")
+
+        val partial = day.vacationData.filter { it.timeType != FULL_DAY }
+        // Repeat for back-to-back vacations. Each vacation can move it at most once.
+        repeat(partial.size + 1) {
+            val covering = partial.firstOrNull { coversEnd(it, time) } ?: return ExpectedTime.At(time)
+            if (parseTime(covering.endTime) == null) return ExpectedTime.Unknown("vacation without end time")
+            time = parseTime(covering.startTime) ?: return ExpectedTime.Unknown("vacation without start time")
+        }
+        return ExpectedTime.Unknown("vacations do not end")
     }
 
     fun isCheckedOut(info: WorkInfo): Boolean = recordTime(info.endAt) != null
@@ -126,6 +135,16 @@ object Decider {
         val start = parseTime(vacation.startTime) ?: return false
         val end = parseTime(vacation.endTime)
         return start <= time && (end == null || time < end)
+    }
+
+    /**
+     * Whether work that ends at [time] ends inside the vacation, or right at its end.
+     * A missing start or end counts as covering, so the caller can report it.
+     */
+    private fun coversEnd(vacation: Vacation, time: LocalTime): Boolean {
+        val start = parseTime(vacation.startTime) ?: return true
+        val end = parseTime(vacation.endTime)
+        return start < time && (end == null || time <= end)
     }
 
     /** Parses "HH:mm" or "HH:mm:ss". Returns null for a missing or malformed value. */

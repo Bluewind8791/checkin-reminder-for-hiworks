@@ -19,15 +19,15 @@ data class CalendarDay(
     @SerialName("day_off_type") val dayOffType: Int = 0,
     /** Scheduled start time, such as "09:00". Missing when the company has no work type set. */
     @SerialName("plan_start_at") val planStartAt: String? = null,
-    /** Scheduled end time, such as "18:00". */
+    /** Scheduled end time, such as "18:00". Does not change on a day with a partial vacation (measured 2026-12-31). */
     @SerialName("plan_end_at") val planEndAt: String? = null,
-    /** Field names come from the reference implementation. Not yet seen in a real response. */
+    /** Missing on a day without a vacation. Field names and values measured 2026-12-31. */
     @SerialName("vacation_data") val vacationData: List<Vacation> = emptyList(),
 )
 
 @Serializable
 data class Vacation(
-    /** "D" for a full day. "H" for a half day. */
+    /** "D" for a full day, without times. "H" for a part of a day (half or quarter), with times such as "14:00:00". */
     @SerialName("time_type") val timeType: String,
     @SerialName("start_time") val startTime: String? = null,
     @SerialName("end_time") val endTime: String? = null,

@@ -1,6 +1,8 @@
 package io.github.bluewind8791.checkinreminder.data
 
 import kotlinx.coroutines.runBlocking
+import io.github.bluewind8791.checkinreminder.domain.Decider
+import io.github.bluewind8791.checkinreminder.domain.ExpectedTime
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -11,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
 class HiworksClientTest {
@@ -82,6 +85,19 @@ class HiworksClientTest {
         assertEquals("2026-11-06", url.queryParameter("filter[work_date][lte]"))
         assertEquals("25", url.queryParameter("page[limit]"))
         assertEquals("0", url.queryParameter("page[offset]"))
+    }
+
+    @Test
+    fun `vacation days in the server's format give the right start and end times`() = runBlocking {
+        server.enqueue(MockResponse().setBody(fixture("calendar-vacations.json")))
+
+        val result = client.calendar(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 5))
+
+        val days = (result as ApiResult.Success).value
+        fun at(hour: Int) = ExpectedTime.At(LocalTime.of(hour, 0))
+        // Morning half day, afternoon half day, quarter day at the end, full day.
+        assertEquals(listOf(at(14), at(9), at(9), ExpectedTime.NoWork), days.map { Decider.expectedStart(it, null) })
+        assertEquals(listOf(at(18), at(14), at(16), ExpectedTime.NoWork), days.map { Decider.expectedEnd(it, null) })
     }
 
     @Test
