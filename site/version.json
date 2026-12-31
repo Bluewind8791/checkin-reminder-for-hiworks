@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "0.3.1",
-  "apk": "checkin-reminder-0.3.1.apk",
-  "notes": ["퇴근 전 알림은 퇴근 시각만 알려 주고, 눌러도 하이웍스 앱을 열지 않습니다", "새 버전 확인에 실패하면 「최신 버전입니다」 대신 「확인 실패」를 보여 줍니다"]
+  "versionCode": 5,
+  "versionName": "0.3.2",
+  "apk": "checkin-reminder-0.3.2.apk",
+  "notes": ["오후 반차나 반반차인 날, 퇴근 알림이 휴가 시작 시각에 맞춰 울립니다"]
 }
